@@ -1,0 +1,148 @@
+#include "warehouse/console/ConsoleApp.hpp"
+#include "warehouse/core/ProductFactory.hpp"
+#include "warehouse/validation/Text.hpp"
+#include <algorithm>
+
+namespace warehouse::console
+{
+core::ProductRecord ConsoleApp::read_product(core::ProductRecord record)
+{
+    if (!record.sku.empty())
+    {
+        print_message(out_, Tone::Info, "Текущая карточка: " + record.sku + " · " + record.name);
+        print_table(out_, {{"Поле", 24}, {"Текущее значение", 47}},
+                    {{"Тип / категория / единица", std::to_string(int(record.storage_type)) + " / " +
+                                                       std::to_string(int(record.category)) + " / " +
+                                                       std::to_string(int(record.unit))},
+                     {"Цена / минимум", format_number(record.price_byn, 2, false) + " BYN / " +
+                                            format_number(record.min_threshold)},
+                     {"Условия хранения", core::make_product(record)->get_storage_conditions()},
+                     {"Акцизная марка", record.storage_type == core::StorageTypeTag::ExciseAlcohol
+                                            ? (record.text_param.empty() ? "Без марки" : record.text_param)
+                                            : "Не применяется"}});
+        print_message(
+            out_, Tone::Info,
+            "Название и минимум: Enter оставляет прежнее. Остальные поля вводятся заново; :q — отмена.");
+    }
+    while (record.sku.empty())
+    {
+        const auto code = input_.read_text("Артикул (без пробелов)", 80);
+        try
+        {
+            validation::validate_identifier(code);
+            require(!service_.get_state().catalog.contains(code), "Артикул уже занят. Выберите новый");
+            record.sku = code;
+        }
+        catch (const exceptions::InputException& error)
+        {
+            input_.report_error(error);
+        }
+    }
+    while (true)
+    {
+        record.name = input_.read_text("Название товара", 200, record.name);
+        out_ << "\nХранение: 1 охлаждение, 2 заморозка, 3 сухой склад, 4 алкоголь\n";
+        record.storage_type = core::StorageTypeTag(input_.read_integer("Тип хранения", 1, 4));
+        out_ << '\n';
+        for (int i = 1; i <= 12; ++i)
+        {
+            out_ << i << " — " << core::to_string(core::GroceryCategory(i)) << '\n';
+        }
+        record.category = core::GroceryCategory(input_.read_integer("Категория", 1, 12));
+        out_ << "\nЕдиница: 1 шт, 2 кг, 3 л\n";
+        record.unit = core::UnitOfMeasure(input_.read_integer("Единица", 1, 3));
+        record.price_byn = input_.read_number("Цена, BYN (2 дробных знака)", .01, 1e7);
+        record.min_threshold =
+            input_.read_amount("Минимальный остаток", record.unit, true, record.min_threshold);
+        record.param3 = 0;
+        record.text_param.clear();
+        if (record.storage_type == core::StorageTypeTag::Chilled)
+        {
+            record.param1 = input_.read_number("Температура от, °C", -273.15, 1000);
+            record.param2 = input_.read_number("Температура до, °C", -273.15, 1000);
+            record.param3 = input_.read_number("Усушка, %", 0, 100);
+        }
+        else if (record.storage_type == core::StorageTypeTag::Frozen)
+        {
+            record.param1 = input_.read_number("Температура заморозки, °C", -273.15, 0);
+            record.param2 = double(input_.read_integer("Дефростация, целые минуты", 0, 2147483647));
+        }
+        else
+        {
+            const bool alcohol = record.storage_type == core::StorageTypeTag::ExciseAlcohol;
+            record.param1 = input_.read_number(alcohol ? "Крепость, %" : "Максимальная влажность, %", 0, 100);
+            record.param2 = input_.read_number(alcohol ? "Объём тары, л" : "Единиц в коробе", .000001, 1e7);
+            if (alcohol)
+            {
+                record.text_param = input_.read_text("Акцизная марка (Enter — без марки)", 200, {}, true);
+            }
+        }
+        try
+        {
+            (void)core::make_product(record);
+            return record;
+        }
+        catch (const exceptions::InputException& error)
+        {
+            input_.report_error(error);
+            out_ << "Повторите поля карточки; артикул и название сохранены. :q — отмена.\n";
+        }
+    }
+}
+
+void ConsoleApp::show_catalog()
+{
+    std::vector<core::ProductRecord> records;
+    for (const auto& [id, record] : service_.get_state().catalog)
+    {
+        records.push_back(record);
+    }
+    std::ranges::sort(records, {}, &core::ProductRecord::name); // Алгоритм STL: порядок по имени в UTF-8.
+    std::vector<Cells> rows;
+    for (const auto& record : records)
+    {
+        const auto item = core::make_product(record);
+        rows.push_back({record.sku + "\n" + record.name,
+                        std::string(core::to_string(record.category)) + "\n" + item->get_storage_conditions(),
+                        format_number(record.price_byn, 2, false) + " BYN/" +
+                            std::string(core::to_string(record.unit)) +
+                            "\nПорог: " + format_number(record.min_threshold)});
+    }
+    print_table(out_, {{"Артикул / наименование", 26}, {"Категория / хранение", 26}, {"Цена / минимум", 16}},
+                rows);
+}
+
+void ConsoleApp::handle_product_command(int command)
+{
+    if (command == 5)
+    {
+        show_catalog();
+        return;
+    }
+    if (command == 6)
+    {
+        const auto id = select_warehouse();
+        show_catalog();
+        print_message(out_, Tone::Info,
+                      "Создаётся новая общая карточка. Для существующего артикула используйте приёмку (10).");
+        const auto record = read_product();
+        const auto quantity = input_.read_amount("Исходный остаток", record.unit, true, 0);
+        const auto expiry = input_.read_date("Годен по включительно", service_.get_today());
+        service_.add_product(record, id, quantity, expiry);
+        report_saved();
+        return;
+    }
+    const auto code = select_product();
+    show_product_stock(code);
+    if (command == 7)
+    {
+        report_saved(service_.edit_product(code, read_product(service_.get_state().catalog.at(code))));
+    }
+    else if (input_.confirm(
+                 "Удалить общую карточку на всех складах? Остатки, продажи и заявки запрещают удаление."))
+    {
+        service_.remove_product(code);
+        report_saved();
+    }
+}
+} // namespace warehouse::console

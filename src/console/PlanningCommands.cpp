@@ -1,0 +1,72 @@
+#include "warehouse/console/ConsoleApp.hpp"
+
+namespace warehouse::console
+{
+void ConsoleApp::handle_fefo()
+{
+    const auto id = select_warehouse();
+    const auto queue = service_.fefo(id);
+    if (queue.empty())
+    {
+        out_ << "\nНет годных товаров, разрешённых к продаже.\n";
+        return;
+    }
+    std::vector<Cells> rows;
+    for (const auto& code : queue)
+    {
+        const auto& stock = service_.get_state().warehouses.at(id).stock.at(code);
+        const auto& record = service_.get_state().catalog.at(code);
+        rows.push_back({std::to_string(rows.size() + 1), code + "\n" + record.name,
+                        format_number(stock.quantity) + " " + std::string(core::to_string(record.unit)),
+                        stock.expiry.to_string()});
+    }
+    print_table(out_, {{"№", 4}, {"Артикул / наименование", 28}, {"Остаток", 14}, {"Годен по", 19}}, rows);
+    if (input_.confirm("Продать первый товар очереди: " + queue.front() + "?"))
+    {
+        const auto amount =
+            input_.read_amount("Количество", service_.get_state().catalog.at(queue.front()).unit, false, 1);
+        service_.sell(id, queue.front(), amount);
+        report_saved();
+    }
+}
+
+void ConsoleApp::handle_distribution()
+{
+    const auto code = select_product();
+    show_product_stock(code);
+    auto initial = service_.get_today();
+    bool found = false;
+    for (const auto& [id, selected_warehouse] : service_.get_state().warehouses)
+    {
+        const auto position = selected_warehouse.stock.find(code);
+        if (position != selected_warehouse.stock.end() && position->second.quantity > 0 &&
+            position->second.expiry >= service_.get_today() && (!found || position->second.expiry < initial))
+        {
+            initial = position->second.expiry;
+            found = true;
+        }
+    }
+    require(found, "Нет годных ненулевых партий. Выполните приёмку (10) или выберите другой товар");
+    print_message(out_, Tone::Info,
+                  "Введите дату годности партии из таблицы, не дату её поступления. "
+                  "Нужны хотя бы два склада без другой ненулевой партии.");
+    const auto date = input_.read_date("Годен по (выбор партии)", initial);
+    const auto plan = service_.propose_distribution(code, date);
+    print_message(out_, Tone::Info,
+                  "Предпросмотр партии от " + date.to_string() + ". До подтверждения база не меняется.");
+    out_ << "Склады с другой ненулевой партией исключены. Продажи сохранятся.\n";
+    std::vector<Cells> rows;
+    const auto unit = std::string(core::to_string(service_.get_state().catalog.at(code).unit));
+    for (const auto& line : plan.lines)
+    {
+        rows.push_back({line.warehouse, service_.get_state().warehouses.at(line.warehouse).name,
+                        format_number(line.before) + " " + unit, format_number(line.after) + " " + unit});
+    }
+    print_table(out_, {{"ID", 6}, {"Склад", 29}, {"Сейчас", 12}, {"После", 18}}, rows);
+    if (input_.confirm("Применить показанный план одним действием?"))
+    {
+        service_.distribute(plan);
+        report_saved();
+    }
+}
+} // namespace warehouse::console

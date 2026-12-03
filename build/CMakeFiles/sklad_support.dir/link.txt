@@ -1,0 +1,2 @@
+C:\msys64\ucrt64\bin\ar.exe qc libsklad_support.a CMakeFiles/sklad_support.dir/src/exceptions/AppException.cpp.obj CMakeFiles/sklad_support.dir/src/exceptions/InputException.cpp.obj CMakeFiles/sklad_support.dir/src/exceptions/FileException.cpp.obj CMakeFiles/sklad_support.dir/src/exceptions/ContainerException.cpp.obj CMakeFiles/sklad_support.dir/src/validation/NumberParser.cpp.obj CMakeFiles/sklad_support.dir/src/validation/NumberInput.cpp.obj
+C:\msys64\ucrt64\bin\ranlib.exe libsklad_support.a

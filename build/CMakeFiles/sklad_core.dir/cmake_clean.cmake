@@ -1,0 +1,43 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/sklad_core.dir/src/core/ChilledProduct.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/ChilledProduct.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/Date.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/Date.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/DryShelfProduct.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/DryShelfProduct.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/ExciseAlcoholProduct.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/ExciseAlcoholProduct.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/FrozenProduct.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/FrozenProduct.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/GroceryProduct.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/GroceryProduct.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/Inventory.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/Inventory.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/Money.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/Money.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/ProductFactory.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/ProductFactory.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/core/TemperatureControlledProduct.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/core/TemperatureControlledProduct.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/service/InventoryService.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/service/InventoryService.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/service/Planning.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/service/Planning.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/service/StockOperations.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/service/StockOperations.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/storage/FileStore.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/storage/FileStore.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/storage/StateCodec.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/storage/StateCodec.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/storage/TextFile.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/storage/TextFile.cpp.obj.d"
+  "CMakeFiles/sklad_core.dir/src/validation/Text.cpp.obj"
+  "CMakeFiles/sklad_core.dir/src/validation/Text.cpp.obj.d"
+  "libsklad_core.a"
+  "libsklad_core.pdb"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/sklad_core.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

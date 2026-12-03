@@ -1,0 +1,30 @@
+#pragma once
+#include "warehouse/core/Product.hpp"
+#include "warehouse/core/ProductRecord.hpp"
+
+namespace warehouse::core
+{
+// Общие проверки товара; специальные условия хранения и ограничения отгрузки задают наследники.
+class GroceryProduct : public Product
+{
+protected:
+    core::ProductRecord data_;
+
+public:
+    explicit GroceryProduct(core::ProductRecord data);
+    std::string_view get_sku() const noexcept override;
+    std::string_view get_name() const noexcept override;
+    double get_quantity() const noexcept;
+    bool is_expired() const noexcept;
+    bool is_deficit() const noexcept;
+    ShelfLifeStatus get_shelf_life_status() const noexcept;
+    double calculate_write_off_loss() const;
+    void receive(double amount);
+    virtual void dispatch(double amount);
+    virtual bool can_sell() const noexcept;
+    double calculate_conditioned_value() const override;
+    virtual double calculate_daily_storage_cost() const;
+    virtual StorageZone get_storage_zone() const noexcept = 0;
+    virtual std::string get_storage_conditions() const = 0;
+};
+} // namespace warehouse::core
