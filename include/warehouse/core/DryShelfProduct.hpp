@@ -5,8 +5,11 @@ namespace warehouse::core
 {
 class DryShelfProduct final : public GroceryProduct
 {
+    double max_humidity_percent_;
+    double units_per_box_;
+
 public:
-    explicit DryShelfProduct(core::ProductRecord data);
+    explicit DryShelfProduct(const ProductRecord& record);
     StorageZone get_storage_zone() const noexcept override;
     std::string get_storage_conditions() const override;
 };

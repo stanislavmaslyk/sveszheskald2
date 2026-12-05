@@ -2,6 +2,7 @@
 #include "warehouse/core/ProductFactory.hpp"
 #include "warehouse/validation/Text.hpp"
 #include <algorithm>
+#include <limits>
 
 namespace warehouse::console
 {
@@ -10,16 +11,17 @@ core::ProductRecord ConsoleApp::read_product(core::ProductRecord record)
     if (!record.sku.empty())
     {
         print_message(out_, Tone::Info, "Текущая карточка: " + record.sku + " · " + record.name);
-        print_table(out_, {{"Поле", 24}, {"Текущее значение", 47}},
-                    {{"Тип / категория / единица", std::to_string(int(record.storage_type)) + " / " +
-                                                       std::to_string(int(record.category)) + " / " +
-                                                       std::to_string(int(record.unit))},
-                     {"Цена / минимум", format_number(record.price_byn, 2, false) + " BYN / " +
-                                            format_number(record.min_threshold)},
-                     {"Условия хранения", core::make_product(record)->get_storage_conditions()},
-                     {"Акцизная марка", record.storage_type == core::StorageTypeTag::ExciseAlcohol
-                                            ? (record.text_param.empty() ? "Без марки" : record.text_param)
-                                            : "Не применяется"}});
+        print_table(
+            out_, {{"Поле", 24}, {"Текущее значение", 47}},
+            {{"Тип / категория / единица", std::to_string(int(record.storage_type)) + " / " +
+                                               std::to_string(int(record.category)) + " / " +
+                                               std::to_string(int(record.unit))},
+             {"Цена / минимум",
+              format_number(record.price_byn, 2, false) + " BYN / " + format_number(record.min_threshold)},
+             {"Условия хранения", core::make_product(record)->get_storage_conditions()},
+             {"Акцизная марка", record.storage_type == core::StorageTypeTag::ExciseAlcohol
+                                    ? (record.excise_stamp.empty() ? "Без марки" : record.excise_stamp)
+                                    : "Не применяется"}});
         print_message(
             out_, Tone::Info,
             "Название и минимум: Enter оставляет прежнее. Остальные поля вводятся заново; :q — отмена.");
@@ -54,28 +56,38 @@ core::ProductRecord ConsoleApp::read_product(core::ProductRecord record)
         record.price_byn = input_.read_number("Цена, BYN (2 дробных знака)", .01, 1e7);
         record.min_threshold =
             input_.read_amount("Минимальный остаток", record.unit, true, record.min_threshold);
-        record.param3 = 0;
-        record.text_param.clear();
+        // При смене типа не переносим не относящиеся к нему свойства старой карточки.
+        record.min_temperature_c = 0;
+        record.max_temperature_c = 0;
+        record.shrinkage_percent = 0;
+        record.defrost_minutes = 0;
+        record.max_humidity_percent = 0;
+        record.units_per_box = 0;
+        record.strength_percent = 0;
+        record.container_volume_l = 0;
+        record.excise_stamp.clear();
         if (record.storage_type == core::StorageTypeTag::Chilled)
         {
-            record.param1 = input_.read_number("Температура от, °C", -273.15, 1000);
-            record.param2 = input_.read_number("Температура до, °C", -273.15, 1000);
-            record.param3 = input_.read_number("Усушка, %", 0, 100);
+            record.min_temperature_c = input_.read_number("Температура от, °C", -273.15, 1000);
+            record.max_temperature_c = input_.read_number("Температура до, °C", -273.15, 1000);
+            record.shrinkage_percent = input_.read_number("Усушка, %", 0, 100);
         }
         else if (record.storage_type == core::StorageTypeTag::Frozen)
         {
-            record.param1 = input_.read_number("Температура заморозки, °C", -273.15, 0);
-            record.param2 = double(input_.read_integer("Дефростация, целые минуты", 0, 2147483647));
+            record.max_temperature_c = input_.read_number("Температура заморозки, °C", -273.15, 0);
+            record.defrost_minutes =
+                int(input_.read_integer("Дефростация, целые минуты", 0, std::numeric_limits<int>::max()));
+        }
+        else if (record.storage_type == core::StorageTypeTag::DryShelf)
+        {
+            record.max_humidity_percent = input_.read_number("Максимальная влажность, %", 0, 100);
+            record.units_per_box = input_.read_number("Единиц в коробе", .000001, 1e7);
         }
         else
         {
-            const bool alcohol = record.storage_type == core::StorageTypeTag::ExciseAlcohol;
-            record.param1 = input_.read_number(alcohol ? "Крепость, %" : "Максимальная влажность, %", 0, 100);
-            record.param2 = input_.read_number(alcohol ? "Объём тары, л" : "Единиц в коробе", .000001, 1e7);
-            if (alcohol)
-            {
-                record.text_param = input_.read_text("Акцизная марка (Enter — без марки)", 200, {}, true);
-            }
+            record.strength_percent = input_.read_number("Крепость, %", 0, 100);
+            record.container_volume_l = input_.read_number("Объём тары, л", .000001, 1e7);
+            record.excise_stamp = input_.read_text("Акцизная марка (Enter — без марки)", 200, {}, true);
         }
         try
         {

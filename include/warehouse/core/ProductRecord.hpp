@@ -7,10 +7,9 @@
 namespace warehouse::core
 {
 
-// Плоская запись общей карточки. Остаток и продажи принадлежат Stock, не каталогу.
-// param1/2/3: охлаждение — min/max °C и усушка; заморозка — °C и минуты;
-// сухой склад — влажность и упаковка; алкоголь — крепость и объём, text_param — марка.
-// quantity и days_until_expiry в каталоге равны нулю; make_stock_record заполняет их из партии.
+// Запись для каталога, ввода и файлов, не внутреннее состояние Product.
+// Выбранный storage_type определяет используемые свойства; остальные в каталоге нулевые/пустые.
+// quantity/days_until_expiry в каталоге равны нулю; make_stock_record задаёт их из партии.
 struct ProductRecord
 {
     core::StorageTypeTag storage_type{};
@@ -25,10 +24,15 @@ struct ProductRecord
     double min_threshold{0.0};
     int days_until_expiry{0};
 
-    double param1{0.0};
-    double param2{0.0};
-    double param3{0.0};
-    std::string text_param;
+    double min_temperature_c{};
+    double max_temperature_c{};
+    double shrinkage_percent{};
+    int defrost_minutes{};
+    double max_humidity_percent{};
+    double units_per_box{};
+    double strength_percent{};
+    double container_volume_l{};
+    std::string excise_stamp;
 
     bool operator==(const ProductRecord&) const = default;
 };

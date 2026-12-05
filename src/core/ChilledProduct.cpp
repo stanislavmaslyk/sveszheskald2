@@ -3,16 +3,19 @@
 
 #include "warehouse/core/Money.hpp"
 
+#include <cmath>
 #include <sstream>
-#include <utility>
 
 namespace warehouse::core
 {
-ChilledProduct::ChilledProduct(core::ProductRecord data) : TemperatureControlledProduct(std::move(data))
+ChilledProduct::ChilledProduct(const ProductRecord& record)
+    : TemperatureControlledProduct(record), min_temperature_c_(record.min_temperature_c),
+      shrinkage_percent_(record.shrinkage_percent)
 {
-    exceptions::require(data_.storage_type == StorageTypeTag::Chilled &&
-                            (data_.param1 >= -273.15 && data_.param2 <= 1000 &&
-                             data_.param1 <= data_.param2 && data_.param3 >= 0 && data_.param3 <= 100),
+    exceptions::require(record.storage_type == StorageTypeTag::Chilled && std::isfinite(min_temperature_c_) &&
+                            min_temperature_c_ >= -273.15 && min_temperature_c_ <= get_max_temperature_c() &&
+                            std::isfinite(shrinkage_percent_) && shrinkage_percent_ >= 0 &&
+                            shrinkage_percent_ <= 100,
                         "Проверьте температуры охлаждения и усушку [0..100]%");
 }
 
@@ -24,7 +27,8 @@ StorageZone ChilledProduct::get_storage_zone() const noexcept
 std::string ChilledProduct::get_storage_conditions() const
 {
     std::ostringstream out;
-    out << "Температура: " << data_.param1 << "…" << data_.param2 << " °C; усушка: " << data_.param3 << "%";
+    out << "Температура: " << min_temperature_c_ << "…" << get_max_temperature_c()
+        << " °C; усушка: " << shrinkage_percent_ << "%";
     return out.str();
 }
 
@@ -36,8 +40,8 @@ double ChilledProduct::get_energy_tariff() const
 double ChilledProduct::calculate_conditioned_value() const
 {
     return is_expired() ? 0
-                        : Money::from_byn(static_cast<long double>(data_.quantity) * data_.price_byn *
-                                          (1 - data_.param3 / 100))
+                        : Money::from_byn(static_cast<long double>(get_quantity()) * get_price_byn() *
+                                          (1 - shrinkage_percent_ / 100))
                               .get_byn();
 }
 } // namespace warehouse::core

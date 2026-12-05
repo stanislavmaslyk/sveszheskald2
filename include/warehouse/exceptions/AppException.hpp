@@ -5,7 +5,7 @@
 
 namespace warehouse::exceptions
 {
-// runtime_error владеет полным сообщением, включая контекст.
+// runtime_error владеет полным текстом; контекст хранится в полях наследников.
 class AppException : public std::runtime_error
 {
     int code_;

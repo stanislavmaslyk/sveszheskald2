@@ -1,17 +1,15 @@
 #include "warehouse/core/FrozenProduct.hpp"
 #include "warehouse/exceptions/InputException.hpp"
 
-#include <cmath>
 #include <sstream>
-#include <utility>
 
 namespace warehouse::core
 {
-FrozenProduct::FrozenProduct(core::ProductRecord data) : TemperatureControlledProduct(std::move(data))
+FrozenProduct::FrozenProduct(const ProductRecord& record)
+    : TemperatureControlledProduct(record), defrost_minutes_(record.defrost_minutes)
 {
-    exceptions::require(data_.storage_type == StorageTypeTag::Frozen &&
-                            (data_.param1 >= -273.15 && data_.param1 <= 0 && data_.param2 >= 0 &&
-                             data_.param2 <= 2147483647 && std::trunc(data_.param2) == data_.param2),
+    exceptions::require(record.storage_type == StorageTypeTag::Frozen && get_max_temperature_c() <= 0 &&
+                            defrost_minutes_ >= 0,
                         "Заморозка ≤ 0 °C; дефростация — целые неотрицательные минуты");
 }
 
@@ -23,7 +21,7 @@ StorageZone FrozenProduct::get_storage_zone() const noexcept
 std::string FrozenProduct::get_storage_conditions() const
 {
     std::ostringstream out;
-    out << "Заморозка: " << data_.param1 << " °C; дефростация: " << data_.param2 << " мин";
+    out << "Заморозка: " << get_max_temperature_c() << " °C; дефростация: " << defrost_minutes_ << " мин";
     return out.str();
 }
 

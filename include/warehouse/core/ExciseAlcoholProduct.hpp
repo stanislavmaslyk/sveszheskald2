@@ -5,10 +5,14 @@ namespace warehouse::core
 {
 class ExciseAlcoholProduct final : public GroceryProduct
 {
+    double strength_percent_;
+    double container_volume_l_;
+    std::string excise_stamp_;
+
     bool has_excise_stamp() const noexcept;
 
 public:
-    explicit ExciseAlcoholProduct(core::ProductRecord data);
+    explicit ExciseAlcoholProduct(const ProductRecord& record);
     StorageZone get_storage_zone() const noexcept override;
     std::string get_storage_conditions() const override;
     void dispatch(double amount) override;

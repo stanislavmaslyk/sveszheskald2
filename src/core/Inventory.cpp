@@ -67,6 +67,19 @@ void validate_state(const State& state)
     {
         require(sku == record.sku && record.quantity == 0 && record.days_until_expiry == 0,
                 "Неверная карточка каталога");
+        // В каталоге нет скрытых свойств другого типа: иначе они исчезли бы при сохранении.
+        const auto type = record.storage_type;
+        require((type == core::StorageTypeTag::Chilled ||
+                 (record.min_temperature_c == 0 && record.shrinkage_percent == 0)) &&
+                    (type == core::StorageTypeTag::Chilled || type == core::StorageTypeTag::Frozen ||
+                     record.max_temperature_c == 0) &&
+                    (type == core::StorageTypeTag::Frozen || record.defrost_minutes == 0) &&
+                    (type == core::StorageTypeTag::DryShelf ||
+                     (record.max_humidity_percent == 0 && record.units_per_box == 0)) &&
+                    (type == core::StorageTypeTag::ExciseAlcohol ||
+                     (record.strength_percent == 0 && record.container_volume_l == 0 &&
+                      record.excise_stamp.empty())),
+                "Карточка содержит свойства другого типа хранения");
         (void)core::make_product(record);
     }
     std::set<std::string> names, ids;

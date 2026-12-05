@@ -1,6 +1,0 @@
-D:/Projects/SvezheSklad/build/CMakeFiles/sklad_support.dir
-D:/Projects/SvezheSklad/build/CMakeFiles/sklad_core.dir
-D:/Projects/SvezheSklad/build/CMakeFiles/sklad_console.dir
-D:/Projects/SvezheSklad/build/CMakeFiles/SvezheSklad.dir
-D:/Projects/SvezheSklad/build/CMakeFiles/edit_cache.dir
-D:/Projects/SvezheSklad/build/CMakeFiles/rebuild_cache.dir

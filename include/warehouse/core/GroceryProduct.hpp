@@ -7,13 +7,16 @@ namespace warehouse::core
 // Общие проверки товара; специальные условия хранения и ограничения отгрузки задают наследники.
 class GroceryProduct : public Product
 {
-protected:
-    core::ProductRecord data_;
+    GroceryCategory category_;
+    UnitOfMeasure unit_;
+    double quantity_;
+    double min_threshold_;
+    int days_until_expiry_;
 
 public:
-    explicit GroceryProduct(core::ProductRecord data);
-    std::string_view get_sku() const noexcept override;
-    std::string_view get_name() const noexcept override;
+    explicit GroceryProduct(const ProductRecord& record);
+    GroceryCategory get_category() const noexcept;
+    UnitOfMeasure get_unit() const noexcept;
     double get_quantity() const noexcept;
     bool is_expired() const noexcept;
     bool is_deficit() const noexcept;

@@ -87,7 +87,7 @@ constexpr std::string_view enum_name(Enum value, const std::string_view (&names)
 
 [[nodiscard]] constexpr std::string_view to_string(StorageZone zone) noexcept
 {
-    constexpr std::string_view names[] = {"Охлаждаемая зона", "Морозильная камера (-18°C)", "Сухой склад",
+    constexpr std::string_view names[] = {"Охлаждаемая зона", "Морозильная камера", "Сухой склад",
                                           "Спецзона (Алкоголь УКЗ)"};
     return enum_name(zone, names, "Неизвестная зона");
 }

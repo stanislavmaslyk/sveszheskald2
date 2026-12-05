@@ -4,7 +4,9 @@
 #include "warehouse/storage/StorageNames.hpp"
 #include "warehouse/storage/TextFile.hpp"
 #include "warehouse/validation/NumberParser.hpp"
+#include "warehouse/validation/Text.hpp"
 #include <charconv>
+#include <cmath>
 #include <limits>
 #include <set>
 
@@ -44,6 +46,63 @@ void validate_file_id(const std::string& id)
     const auto number = validation::parse_integer(id, 1, std::numeric_limits<long long>::max());
     exceptions::require_file(std::to_string(number) == id, "Неверный ID файла");
 }
+
+// Четыре колонки старого CATALOG остаются на прежних местах.
+// Универсальные позиции существуют только на границе файлового формата.
+Row storage_columns(const core::ProductRecord& record)
+{
+    using core::StorageTypeTag;
+    switch (record.storage_type)
+    {
+    case StorageTypeTag::Chilled:
+        return {format_real(record.min_temperature_c),
+                format_real(record.max_temperature_c),
+                format_real(record.shrinkage_percent),
+                {}};
+    case StorageTypeTag::Frozen:
+        return {format_real(record.max_temperature_c), std::to_string(record.defrost_minutes), "0", {}};
+    case StorageTypeTag::DryShelf:
+        return {format_real(record.max_humidity_percent), format_real(record.units_per_box), "0", {}};
+    case StorageTypeTag::ExciseAlcohol:
+        return {format_real(record.strength_percent), format_real(record.container_volume_l), "0",
+                record.excise_stamp};
+    }
+    throw exceptions::FileException(exceptions::FileFormat, "Неизвестный тип хранения");
+}
+
+void read_storage_columns(core::ProductRecord& record, const Row& row)
+{
+    using core::StorageTypeTag;
+    const double first = parse_real(row[7]), second = parse_real(row[8]), third = parse_real(row[9]);
+    validation::validate_text(row[10], 200, true);
+    switch (record.storage_type)
+    {
+    case StorageTypeTag::Chilled:
+        record.min_temperature_c = first;
+        record.max_temperature_c = second;
+        record.shrinkage_percent = third;
+        break;
+    case StorageTypeTag::Frozen:
+        record.max_temperature_c = first;
+        // Старый формат записывал минуты как double: проверяем ДО преобразования к int.
+        exceptions::require(second >= 0 && second <= std::numeric_limits<int>::max() &&
+                                std::trunc(second) == second,
+                            "Дефростация — целые неотрицательные минуты");
+        record.defrost_minutes = static_cast<int>(second);
+        break;
+    case StorageTypeTag::DryShelf:
+        record.max_humidity_percent = first;
+        record.units_per_box = second;
+        break;
+    case StorageTypeTag::ExciseAlcohol:
+        record.strength_percent = first;
+        record.container_volume_l = second;
+        record.excise_stamp = row[10];
+        break;
+    default:
+        throw exceptions::FileException(exceptions::FileFormat, "Неизвестный тип хранения");
+    }
+}
 } // namespace
 
 void write_state(const std::filesystem::path& directory, const State& state)
@@ -51,11 +110,16 @@ void write_state(const std::filesystem::path& directory, const State& state)
     Rows index{{std::to_string(state.next_id)}}, catalog, orders, sales;
     for (const auto& [sku, record] : state.catalog)
     {
-        catalog.push_back({sku, record.name, std::to_string(int(record.storage_type)),
-                           std::to_string(int(record.category)), std::to_string(int(record.unit)),
-                           format_real(record.price_byn), format_real(record.min_threshold),
-                           format_real(record.param1), format_real(record.param2), format_real(record.param3),
-                           record.text_param});
+        Row row{sku,
+                record.name,
+                std::to_string(int(record.storage_type)),
+                std::to_string(int(record.category)),
+                std::to_string(int(record.unit)),
+                format_real(record.price_byn),
+                format_real(record.min_threshold)};
+        const auto properties = storage_columns(record);
+        row.insert(row.end(), properties.begin(), properties.end());
+        catalog.push_back(std::move(row));
     }
     for (const auto& [id, warehouse] : state.warehouses)
     {
@@ -112,10 +176,7 @@ State read_state(const std::filesystem::path& directory)
             record.unit = core::UnitOfMeasure(parse_integer(row[4], 3));
             record.price_byn = parse_real(row[5]);
             record.min_threshold = parse_real(row[6]);
-            record.param1 = parse_real(row[7]);
-            record.param2 = parse_real(row[8]);
-            record.param3 = parse_real(row[9]);
-            record.text_param = row[10];
+            read_storage_columns(record, row);
             require_file(state.catalog.emplace(record.sku, record).second, "Повтор артикула каталога");
         }
         for (std::size_t i = 1; i < index.size(); ++i)
