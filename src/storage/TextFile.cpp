@@ -4,15 +4,9 @@
 
 namespace warehouse::storage
 {
-std::string path_text(const std::filesystem::path& path)
-{
-    const auto utf8 = path.u8string();
-    return {reinterpret_cast<const char*>(utf8.data()), utf8.size()};
-}
 
 namespace
 {
-constexpr std::uintmax_t maximum_bytes = 32 * 1024 * 1024;
 
 // Табуляции и переводы строк внутри поля кодируются обратимо, не нарушая структуру строк TXT.
 std::string escape(const std::string& text)
@@ -81,7 +75,7 @@ Row split(const std::string& line)
 }
 } // namespace
 
-Rows read_rows(const std::filesystem::path& path, const std::string& kind, std::size_t maximum)
+Rows TextFile::read(const std::filesystem::path& path, const std::string& kind, std::size_t maximum) const
 {
     using namespace exceptions;
     std::error_code ec;
@@ -107,7 +101,8 @@ Rows read_rows(const std::filesystem::path& path, const std::string& kind, std::
         while (std::getline(file, line))
         {
             read += line.size() + 1;
-            require_file(read <= maximum_bytes + 1 && line.size() <= 8192, "Файл или строка слишком велики");
+            require_file(read <= maximum_bytes + 1 && line.size() <= maximum_line,
+                         "Файл или строка слишком велики");
             if (!line.empty() && line.back() == '\r')
             {
                 line.pop_back();
@@ -140,9 +135,17 @@ Rows read_rows(const std::filesystem::path& path, const std::string& kind, std::
     }
 }
 
-void write_rows(const std::filesystem::path& path, const std::string& kind, const Rows& rows)
+void TextFile::write(const std::filesystem::path& path, const std::string& kind, const Rows& rows) const
 {
     using namespace exceptions;
+    for (const auto& row : rows)
+    {
+        if (row.empty())
+        {
+            throw FileException(FileFormat, "Запись файла должна содержать хотя бы одно поле",
+                                path_text(path), "write");
+        }
+    }
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
     if (!file)
     {
@@ -164,7 +167,7 @@ void write_rows(const std::filesystem::path& path, const std::string& kind, cons
             line += escape(field);
         }
         total += line.size() + 1;
-        if (line.size() > 8192 || total > maximum_bytes)
+        if (line.size() > maximum_line || total > maximum_bytes)
         {
             throw FileException(FileTooLarge, "Превышен лимит файла/строки", path_text(path), "write");
         }
@@ -181,5 +184,10 @@ void write_rows(const std::filesystem::path& path, const std::string& kind, cons
     {
         throw FileException(FileWrite, "Ошибка закрытия файла", path_text(path), "close");
     }
+}
+
+std::string_view TextFile::get_extension() const noexcept
+{
+    return ".txt";
 }
 } // namespace warehouse::storage

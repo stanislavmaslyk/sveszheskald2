@@ -6,6 +6,7 @@ namespace warehouse::core
 // Денежные итоги — целые копейки. Округление половины копейки выполняется от нуля.
 class Money
 {
+private:
     std::int64_t cents_{};
 
 public:

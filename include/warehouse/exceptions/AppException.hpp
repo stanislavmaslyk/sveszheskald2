@@ -8,6 +8,7 @@ namespace warehouse::exceptions
 // runtime_error владеет полным текстом; контекст хранится в полях наследников.
 class AppException : public std::runtime_error
 {
+private:
     int code_;
     char message_[SVEZHESKLAD_ERROR_MESSAGE_SIZE]{};
 

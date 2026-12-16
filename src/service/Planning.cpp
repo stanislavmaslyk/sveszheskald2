@@ -6,26 +6,45 @@
 
 namespace warehouse::service
 {
-containers::Deque<std::string> InventoryService::fefo(const std::string& warehouse) const
+containers::Deque<std::unique_ptr<core::GroceryProduct>> InventoryService::fefo(
+    const std::string& warehouse) const
 {
     require(state_.warehouses.contains(warehouse), "Склад не найден");
-    const auto& stocks = state_.warehouses.at(warehouse).stock;
-    containers::Deque<std::string> queue;
-    for (const auto& [sku, stock] : stocks)
+    containers::Deque<std::unique_ptr<core::GroceryProduct>> queue;
+    for (const auto& [sku, stock] : state_.warehouses.at(warehouse).stock)
     {
-        if (core::make_product(make_stock_record(state_.catalog.at(sku), stock, today_))->can_sell())
+        auto product = core::make_product(make_stock_record(state_.catalog.at(sku), stock, today_));
+        if (product->can_sell())
         {
-            // Ближайший срок идёт первым; артикул делает порядок одинаковых дат воспроизводимым.
-            algorithms::ordered_insert(queue, sku,
-                                       [&](const auto& a, const auto& b)
-                                       {
-                                           return stocks.at(a).expiry == stocks.at(b).expiry
-                                                      ? a < b
-                                                      : stocks.at(a).expiry < stocks.at(b).expiry;
-                                       });
+            // Очередь владеет конкретными наследниками; виртуальные методы не теряются.
+            algorithms::ordered_insert(
+                queue, std::move(product),
+                [](const auto& first, const auto& second)
+                {
+                    if (first->get_days_until_expiry() != second->get_days_until_expiry())
+                    {
+                        return first->get_days_until_expiry() < second->get_days_until_expiry();
+                    }
+                    return first->get_sku() < second->get_sku();
+                });
         }
     }
     return queue;
+}
+
+std::stack<std::unique_ptr<core::GroceryProduct>> InventoryService::get_stock_stack(
+    const std::string& warehouse) const
+{
+    require(state_.warehouses.contains(warehouse), "Склад не найден");
+    std::stack<std::unique_ptr<core::GroceryProduct>> products;
+    const auto& stock = state_.warehouses.at(warehouse).stock;
+    // Кладём в обратном порядке SKU, чтобы извлечение LIFO сохранило порядок таблицы.
+    for (auto position = stock.rbegin(); position != stock.rend(); ++position)
+    {
+        const auto& [sku, balance] = *position;
+        products.push(core::make_product(make_stock_record(state_.catalog.at(sku), balance, today_)));
+    }
+    return products;
 }
 
 DistributionPlan InventoryService::propose_distribution(const std::string& sku, core::Date expiry) const

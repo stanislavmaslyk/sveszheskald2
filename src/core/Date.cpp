@@ -1,6 +1,6 @@
 #include "warehouse/core/Date.hpp"
 #include "warehouse/exceptions/InputException.hpp"
-#include "warehouse/validation/NumberParser.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <chrono>
 #include <ctime>
 #include <iomanip>
@@ -37,9 +37,9 @@ Date Date::parse(std::string_view text)
     {
         require(text.size() == 10 && text[2] == '.' && text[5] == '.', "Формат даты: ДД.ММ.ГГГГ",
                 InvalidDate);
-        Date result{int(validation::parse_integer(text.substr(6, 4), 1900, 9999)),
-                    int(validation::parse_integer(text.substr(3, 2), 1, 12)),
-                    int(validation::parse_integer(text.substr(0, 2), 1, 31))};
+        Date result{int(validation::InputValidator::parse_integer(text.substr(6, 4), 1900, 9999)),
+                    int(validation::InputValidator::parse_integer(text.substr(3, 2), 1, 12)),
+                    int(validation::InputValidator::parse_integer(text.substr(0, 2), 1, 31))};
         require(result.is_valid() && result.to_string() == text, "Такой календарной даты не существует",
                 InvalidDate);
         return result;

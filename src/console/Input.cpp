@@ -1,10 +1,9 @@
 #include "warehouse/console/Input.hpp"
 #include "warehouse/console/Presentation.hpp"
 #include "warehouse/core/Inventory.hpp"
+#include "warehouse/core/Product.hpp"
 #include "warehouse/exceptions/FileException.hpp"
-#include "warehouse/validation/NumberInput.hpp"
-#include "warehouse/validation/NumberParser.hpp"
-#include "warehouse/validation/Text.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <algorithm>
 
 namespace warehouse::console
@@ -36,6 +35,12 @@ std::optional<std::string> Input::read_line(const std::string& prompt)
     {
         return std::nullopt;
     }
+    // Экранируем литерал :q и сохраняем возможность ввести его с ведущими обратными косыми.
+    const auto command = value.find_first_not_of('\\');
+    if (command != std::string::npos && command > 0 && value.substr(command) == ":q")
+    {
+        value.erase(0, 1);
+    }
     return value;
 }
 
@@ -60,7 +65,7 @@ void Input::report_error(const std::exception& error)
 
 long long Input::read_integer(const std::string& prompt, long long minimum, long long maximum)
 {
-    const auto value = validation::read_integer(
+    const auto value = validation::InputValidator::read_integer(
         [&]
         {
             return read_line(prompt);
@@ -79,7 +84,7 @@ long long Input::read_integer(const std::string& prompt, long long minimum, long
 
 double Input::read_number(const std::string& prompt, double minimum, double maximum)
 {
-    const auto value = validation::read_real(
+    const auto value = validation::InputValidator::read_real(
         [&]
         {
             auto text = read_line(prompt);
@@ -101,6 +106,23 @@ double Input::read_number(const std::string& prompt, double minimum, double maxi
     return *value;
 }
 
+double Input::read_price(const std::string& prompt)
+{
+    while (true)
+    {
+        const auto value = read_number(prompt, .01, 1e7);
+        try
+        {
+            core::Product::validate_price(value);
+            return value;
+        }
+        catch (const exceptions::InputException& error)
+        {
+            report_error(error);
+        }
+    }
+}
+
 std::string Input::read_text(const std::string& prompt, std::size_t maximum, const std::string& initial,
                              bool allow_empty)
 {
@@ -114,7 +136,7 @@ std::string Input::read_text(const std::string& prompt, std::size_t maximum, con
         const auto result = value->empty() ? initial : *value;
         try
         {
-            validation::validate_text(result, maximum, allow_empty);
+            validation::InputValidator::validate_text(result, maximum, allow_empty);
             return result;
         }
         catch (const exceptions::InputException& e)
@@ -136,7 +158,7 @@ std::string Input::read_surname(const std::string& initial)
         }
         try
         {
-            validation::validate_surname(value);
+            validation::InputValidator::validate_surname(value);
             return value;
         }
         catch (const exceptions::InputException& e)
@@ -178,7 +200,7 @@ double Input::read_amount(const std::string& prompt, core::UnitOfMeasure unit, b
         {
             auto raw = *value;
             std::replace(raw.begin(), raw.end(), ',', '.');
-            const double result = raw.empty() ? initial : validation::parse_real(raw, 0, 1e9);
+            const double result = raw.empty() ? initial : validation::InputValidator::parse_real(raw, 0, 1e9);
             validate_amount(result, unit, zero);
             return result;
         }
@@ -202,7 +224,7 @@ bool Input::confirm(const std::string& message)
         }
         try
         {
-            const bool yes = !value->empty() && validation::parse_integer(*value, 0, 1) == 1;
+            const bool yes = !value->empty() && validation::InputValidator::parse_integer(*value, 0, 1) == 1;
             if (!yes)
             {
                 console::print_message(out_, Tone::Info, "Отменено. Данные не изменены.");

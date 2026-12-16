@@ -5,6 +5,7 @@ namespace warehouse::exceptions
 {
 class FileException final : public AppException
 {
+private:
     std::string path_, operation_;
 
 public:
@@ -13,11 +14,5 @@ public:
     const std::string& get_operation() const noexcept;
 };
 
-inline void require_file(bool condition, const char* message)
-{
-    if (!condition)
-    {
-        throw FileException(FileFormat, message, {}, "codec");
-    }
-}
+void require_file(bool condition, const char* message);
 } // namespace warehouse::exceptions

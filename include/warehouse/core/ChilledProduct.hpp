@@ -5,6 +5,7 @@ namespace warehouse::core
 {
 class ChilledProduct final : public TemperatureControlledProduct
 {
+private:
     double min_temperature_c_;
     double shrinkage_percent_;
 

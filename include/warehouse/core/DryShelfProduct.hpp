@@ -5,6 +5,7 @@ namespace warehouse::core
 {
 class DryShelfProduct final : public GroceryProduct
 {
+private:
     double max_humidity_percent_;
     double units_per_box_;
 

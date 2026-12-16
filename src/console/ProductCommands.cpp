@@ -1,6 +1,6 @@
 #include "warehouse/console/ConsoleApp.hpp"
 #include "warehouse/core/ProductFactory.hpp"
-#include "warehouse/validation/Text.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <algorithm>
 #include <limits>
 
@@ -31,7 +31,7 @@ core::ProductRecord ConsoleApp::read_product(core::ProductRecord record)
         const auto code = input_.read_text("Артикул (без пробелов)", 80);
         try
         {
-            validation::validate_identifier(code);
+            validation::InputValidator::validate_identifier(code);
             require(!service_.get_state().catalog.contains(code), "Артикул уже занят. Выберите новый");
             record.sku = code;
         }
@@ -53,42 +53,10 @@ core::ProductRecord ConsoleApp::read_product(core::ProductRecord record)
         record.category = core::GroceryCategory(input_.read_integer("Категория", 1, 12));
         out_ << "\nЕдиница: 1 шт, 2 кг, 3 л\n";
         record.unit = core::UnitOfMeasure(input_.read_integer("Единица", 1, 3));
-        record.price_byn = input_.read_number("Цена, BYN (2 дробных знака)", .01, 1e7);
+        record.price_byn = input_.read_price("Цена, BYN (2 дробных знака)");
         record.min_threshold =
             input_.read_amount("Минимальный остаток", record.unit, true, record.min_threshold);
-        // При смене типа не переносим не относящиеся к нему свойства старой карточки.
-        record.min_temperature_c = 0;
-        record.max_temperature_c = 0;
-        record.shrinkage_percent = 0;
-        record.defrost_minutes = 0;
-        record.max_humidity_percent = 0;
-        record.units_per_box = 0;
-        record.strength_percent = 0;
-        record.container_volume_l = 0;
-        record.excise_stamp.clear();
-        if (record.storage_type == core::StorageTypeTag::Chilled)
-        {
-            record.min_temperature_c = input_.read_number("Температура от, °C", -273.15, 1000);
-            record.max_temperature_c = input_.read_number("Температура до, °C", -273.15, 1000);
-            record.shrinkage_percent = input_.read_number("Усушка, %", 0, 100);
-        }
-        else if (record.storage_type == core::StorageTypeTag::Frozen)
-        {
-            record.max_temperature_c = input_.read_number("Температура заморозки, °C", -273.15, 0);
-            record.defrost_minutes =
-                int(input_.read_integer("Дефростация, целые минуты", 0, std::numeric_limits<int>::max()));
-        }
-        else if (record.storage_type == core::StorageTypeTag::DryShelf)
-        {
-            record.max_humidity_percent = input_.read_number("Максимальная влажность, %", 0, 100);
-            record.units_per_box = input_.read_number("Единиц в коробе", .000001, 1e7);
-        }
-        else
-        {
-            record.strength_percent = input_.read_number("Крепость, %", 0, 100);
-            record.container_volume_l = input_.read_number("Объём тары, л", .000001, 1e7);
-            record.excise_stamp = input_.read_text("Акцизная марка (Enter — без марки)", 200, {}, true);
-        }
+        read_storage_properties(record);
         try
         {
             (void)core::make_product(record);
@@ -99,6 +67,44 @@ core::ProductRecord ConsoleApp::read_product(core::ProductRecord record)
             input_.report_error(error);
             out_ << "Повторите поля карточки; артикул и название сохранены. :q — отмена.\n";
         }
+    }
+}
+
+void ConsoleApp::read_storage_properties(core::ProductRecord& record)
+{
+    // При смене типа не переносим не относящиеся к нему свойства старой карточки.
+    record.min_temperature_c = 0;
+    record.max_temperature_c = 0;
+    record.shrinkage_percent = 0;
+    record.defrost_minutes = 0;
+    record.max_humidity_percent = 0;
+    record.units_per_box = 0;
+    record.strength_percent = 0;
+    record.container_volume_l = 0;
+    record.excise_stamp.clear();
+    switch (record.storage_type)
+    {
+    case core::StorageTypeTag::Chilled:
+        record.min_temperature_c = input_.read_number("Температура от, °C", -273.15, 1000);
+        record.max_temperature_c = input_.read_number("Температура до, °C", -273.15, 1000);
+        record.shrinkage_percent = input_.read_number("Усушка, %", 0, 100);
+        break;
+    case core::StorageTypeTag::Frozen:
+        record.max_temperature_c = input_.read_number("Температура заморозки, °C", -273.15, 0);
+        record.defrost_minutes =
+            int(input_.read_integer("Дефростация, целые минуты", 0, std::numeric_limits<int>::max()));
+        break;
+    case core::StorageTypeTag::DryShelf:
+        record.max_humidity_percent = input_.read_number("Максимальная влажность, %", 0, 100);
+        record.units_per_box = input_.read_number("Единиц в коробе", .000001, 1e7);
+        break;
+    case core::StorageTypeTag::ExciseAlcohol:
+        record.strength_percent = input_.read_number("Крепость, %", 0, 100);
+        record.container_volume_l = input_.read_number("Объём тары, л", .000001, 1e7);
+        record.excise_stamp = input_.read_text("Акцизная марка (Enter — без марки)", 200, {}, true);
+        break;
+    default:
+        throw exceptions::InputException(exceptions::UnknownType, "Неизвестный тип хранения");
     }
 }
 

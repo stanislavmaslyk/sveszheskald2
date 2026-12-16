@@ -17,4 +17,12 @@ const std::string& FileException::get_operation() const noexcept
 {
     return operation_;
 }
+
+void require_file(bool condition, const char* message)
+{
+    if (!condition)
+    {
+        throw FileException(FileFormat, message, {}, "codec");
+    }
+}
 } // namespace warehouse::exceptions

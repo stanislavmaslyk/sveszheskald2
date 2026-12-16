@@ -1,6 +1,7 @@
 #include "warehouse/console/ConsoleApp.hpp"
 #include "warehouse/core/Money.hpp"
 #include "warehouse/core/ProductFactory.hpp"
+#include <utility>
 
 namespace warehouse::console
 {
@@ -9,12 +10,15 @@ void ConsoleApp::show_stock(const std::string& id, int filter)
     const auto& selected_warehouse = service_.get_state().warehouses.at(id);
     std::vector<Cells> rows;
     std::optional<core::Money> value{core::Money{}};
-    for (const auto& [code, stock] : selected_warehouse.stock)
+    auto products = service_.get_stock_stack(id);
+    while (!products.empty())
     {
-        const auto& record = service_.get_state().catalog.at(code);
-        const auto item = core::make_product(make_stock_record(record, stock, service_.get_today()));
+        auto item = std::move(products.top());
+        products.pop();
+        const std::string code(item->get_sku());
+        const auto& stock = selected_warehouse.stock.at(code);
         const bool expired = stock.quantity > 0 && stock.expiry < service_.get_today();
-        if ((filter == 1 && stock.quantity != 0) || (filter == 2 && stock.quantity > record.min_threshold) ||
+        if ((filter == 1 && stock.quantity != 0) || (filter == 2 && !item->is_deficit()) ||
             (filter == 3 && !expired) || (filter == 4 && stock.sold == 0))
         {
             continue;
@@ -36,8 +40,9 @@ void ConsoleApp::show_stock(const std::string& id, int filter)
                                    : !item->can_sell()  ? "Продажа запрещена"
                                    : item->is_deficit() ? "Дефицит"
                                                         : "В наличии";
-        const auto unit = std::string(core::to_string(record.unit));
-        rows.push_back({code + "\n" + record.name, format_number(stock.quantity) + " " + unit,
+        const auto unit = std::string(core::to_string(item->get_unit()));
+        rows.push_back({code + "\n" + std::string(item->get_name()),
+                        format_number(item->get_quantity()) + " " + unit,
                         format_number(stock.sold) + " " + unit, stock.expiry.to_string() + "\n" + status});
     }
     print_table(out_,
@@ -100,12 +105,13 @@ void ConsoleApp::handle_stock_command(int command)
         print_message(out_, Tone::Info, "Введите новый итоговый остаток, не разницу. Продажи не изменятся.");
     }
     const auto amount = input_.read_amount("Количество", unit, command == 13, command == 13 ? 0 : 1);
-    if (command == 11)
+    switch (command)
     {
+    case 11:
         service_.sell(id, code, amount);
         report_saved();
-    }
-    else if (command == 12)
+        break;
+    case 12:
     {
         out_ << "\nВыберите склад-получатель:\n";
         const auto target = select_warehouse(id);
@@ -115,8 +121,10 @@ void ConsoleApp::handle_stock_command(int command)
                           ". У получателя не должно быть другой ненулевой партии.");
         service_.transfer(id, target, code, amount);
         report_saved();
+        break;
     }
-    else
+    case 10:
+    case 13:
     {
         print_message(
             out_, Tone::Info,
@@ -133,6 +141,10 @@ void ConsoleApp::handle_stock_command(int command)
         {
             report_saved(service_.correct_stock(id, code, amount, expiry));
         }
+        break;
+    }
+    default:
+        throw exceptions::InputException(exceptions::InvalidArgument, "Неизвестная операция с остатком");
     }
 }
 

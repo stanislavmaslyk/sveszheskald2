@@ -12,20 +12,21 @@ void ConsoleApp::handle_fefo()
         return;
     }
     std::vector<Cells> rows;
-    for (const auto& code : queue)
+    for (const auto& product : queue)
     {
+        const std::string code(product->get_sku());
         const auto& stock = service_.get_state().warehouses.at(id).stock.at(code);
-        const auto& record = service_.get_state().catalog.at(code);
-        rows.push_back({std::to_string(rows.size() + 1), code + "\n" + record.name,
-                        format_number(stock.quantity) + " " + std::string(core::to_string(record.unit)),
-                        stock.expiry.to_string()});
+        rows.push_back(
+            {std::to_string(rows.size() + 1), code + "\n" + std::string(product->get_name()),
+             format_number(product->get_quantity()) + " " + std::string(core::to_string(product->get_unit())),
+             stock.expiry.to_string()});
     }
     print_table(out_, {{"№", 4}, {"Артикул / наименование", 28}, {"Остаток", 14}, {"Годен по", 19}}, rows);
-    if (input_.confirm("Продать первый товар очереди: " + queue.front() + "?"))
+    const std::string first_sku(queue.front()->get_sku());
+    if (input_.confirm("Продать первый товар очереди: " + first_sku + "?"))
     {
-        const auto amount =
-            input_.read_amount("Количество", service_.get_state().catalog.at(queue.front()).unit, false, 1);
-        service_.sell(id, queue.front(), amount);
+        const auto amount = input_.read_amount("Количество", queue.front()->get_unit(), false, 1);
+        service_.sell(id, first_sku, amount);
         report_saved();
     }
 }

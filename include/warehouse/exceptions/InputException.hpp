@@ -5,6 +5,7 @@ namespace warehouse::exceptions
 {
 class InputException final : public AppException
 {
+private:
     std::string field_;
 
 public:
@@ -13,11 +14,5 @@ public:
 };
 
 // По умолчанию — нарушение предметного правила. Парсеры задают более точный код.
-inline void require(bool condition, const char* message, int code = BusinessRule)
-{
-    if (!condition)
-    {
-        throw InputException(code, message);
-    }
-}
+void require(bool condition, const char* message, int code = BusinessRule);
 } // namespace warehouse::exceptions

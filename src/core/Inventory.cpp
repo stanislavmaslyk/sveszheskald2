@@ -1,8 +1,7 @@
 #include "warehouse/core/Inventory.hpp"
 #include "warehouse/core/Money.hpp"
 #include "warehouse/core/ProductFactory.hpp"
-#include "warehouse/validation/NumberParser.hpp"
-#include "warehouse/validation/Text.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -85,7 +84,8 @@ void validate_state(const State& state)
     std::set<std::string> names, ids;
     const auto validate_id = [&](const std::string& id)
     {
-        const auto number = validation::parse_integer(id, 1, std::numeric_limits<long long>::max());
+        const auto number =
+            validation::InputValidator::parse_integer(id, 1, std::numeric_limits<long long>::max());
         require(std::to_string(number) == id && static_cast<unsigned long long>(number) < state.next_id &&
                     ids.insert(id).second,
                 "Неверный или повторный ID");
@@ -97,13 +97,14 @@ void validate_state(const State& state)
     {
         validate_id(id);
         require(id == warehouse.id, "Нарушен ключ склада");
-        validation::validate_text(warehouse.name, 80);
+        validation::InputValidator::validate_text(warehouse.name, 80);
         if (!warehouse.responsible.empty())
         {
-            validation::validate_surname(warehouse.responsible);
+            validation::InputValidator::validate_surname(warehouse.responsible);
         }
         require(names.insert(warehouse.name).second, "Название склада уже существует");
-        (void)core::Money::from_byn(warehouse.loss);
+        require(core::Money::from_byn(warehouse.loss).get_byn() == warehouse.loss,
+                "Убыток должен быть задан с точностью до копейки");
         require(warehouse.stock.size() <= 10000, "Слишком много позиций склада");
         for (const auto& [sku, stock] : warehouse.stock)
         {
@@ -119,7 +120,7 @@ void validate_state(const State& state)
         validate_id(order.id);
         require(state.warehouses.contains(order.warehouse) && state.catalog.contains(order.sku),
                 "Неверная связь заявки");
-        validation::validate_text(order.supplier, 200);
+        validation::InputValidator::validate_text(order.supplier, 200);
         validate_amount(order.quantity, state.catalog.at(order.sku).unit);
         require(order.status >= OrderStatus::Open && order.status <= OrderStatus::Cancelled,
                 "Неверный статус заявки");

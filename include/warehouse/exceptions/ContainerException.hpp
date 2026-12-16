@@ -6,6 +6,7 @@ namespace warehouse::exceptions
 {
 class ContainerException final : public AppException
 {
+private:
     std::string operation_;
     std::size_t size_;
 

@@ -5,6 +5,7 @@ namespace warehouse::core
 {
 class FrozenProduct final : public TemperatureControlledProduct
 {
+private:
     int defrost_minutes_;
 
     double get_energy_tariff() const override;

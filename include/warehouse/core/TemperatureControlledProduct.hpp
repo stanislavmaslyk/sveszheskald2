@@ -5,6 +5,7 @@ namespace warehouse::core
 {
 class TemperatureControlledProduct : public GroceryProduct
 {
+private:
     double max_temperature_c_;
 
 protected:

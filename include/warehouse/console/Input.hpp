@@ -9,6 +9,7 @@ namespace warehouse::console
 {
 class Input
 {
+private:
     std::istream& in_;
     std::ostream& out_;
     bool eof_{};
@@ -20,6 +21,7 @@ public:
     void report_error(const std::exception& error);
     long long read_integer(const std::string& prompt, long long minimum, long long maximum);
     double read_number(const std::string& prompt, double minimum, double maximum);
+    double read_price(const std::string& prompt);
     double read_amount(const std::string& prompt, core::UnitOfMeasure unit, bool zero, double initial);
     std::string read_text(const std::string& prompt, std::size_t maximum, const std::string& initial = {},
                           bool allow_empty = false);

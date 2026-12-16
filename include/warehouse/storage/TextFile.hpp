@@ -1,13 +1,13 @@
 #pragma once
-#include <filesystem>
-#include <string>
-#include <vector>
+#include "warehouse/storage/File.hpp"
 
 namespace warehouse::storage
 {
-using Row = std::vector<std::string>;
-using Rows = std::vector<Row>;
-Rows read_rows(const std::filesystem::path& path, const std::string& kind, std::size_t maximum);
-void write_rows(const std::filesystem::path& path, const std::string& kind, const Rows& rows);
-std::string path_text(const std::filesystem::path& path);
+class TextFile final : public File
+{
+public:
+    Rows read(const std::filesystem::path& path, const std::string& kind, std::size_t maximum) const override;
+    void write(const std::filesystem::path& path, const std::string& kind, const Rows& rows) const override;
+    std::string_view get_extension() const noexcept override;
+};
 } // namespace warehouse::storage

@@ -42,7 +42,9 @@ void ConsoleApp::show_menu()
          {"Заявки", "15 Создать · 16 Список  · 17 Принять   · 18 Отменить"},
          {"Алгоритмы", "19 Очередь FEFO        · 20 Распределение партии"},
          {"Сеанс", "21 Отменить действие   · 22 Повторить\n23 Дата учёта · 24 Показать меню · 0 Выход"}});
-    print_message(out_, Tone::Info, "Числа: точка или запятая. :q — отмена команды. EOF — выход.");
+    print_message(out_, Tone::Info,
+                  "Числа: точка или запятая. :q — отмена команды. EOF — выход.\n"
+                  "Для буквального значения :q введите \\:q.");
 }
 
 void ConsoleApp::report_saved(bool changed)
@@ -81,48 +83,7 @@ void ConsoleApp::run()
                 continue;
             }
             print_heading(out_, commands[static_cast<std::size_t>(command)]);
-            if (command <= 4)
-            {
-                handle_warehouse_command(command);
-            }
-            else if (command <= 8)
-            {
-                handle_product_command(command);
-            }
-            else if (command <= 14)
-            {
-                handle_stock_command(command);
-            }
-            else if (command <= 18)
-            {
-                handle_order_command(command);
-            }
-            else if (command == 19)
-            {
-                handle_fefo();
-            }
-            else if (command == 20)
-            {
-                handle_distribution();
-            }
-            else if (command == 21)
-            {
-                service_.undo();
-                report_saved();
-            }
-            else if (command == 22)
-            {
-                service_.redo();
-                report_saved();
-            }
-            else
-            {
-                print_message(out_, Tone::Info,
-                              "Текущая дата учёта: " + service_.get_today().to_string() +
-                                  ". Изменение влияет на годность и FEFO только в этом сеансе.");
-                service_.set_today(input_.read_date("Новая дата учёта", service_.get_today()));
-                print_message(out_, Tone::Info, "Дата учёта изменена только для текущего сеанса.");
-            }
+            execute_command(command);
             // После длинных списков возвращаем полную навигацию; коротким действиям сеанса достаточно
             // подсказки.
             if (command <= 20)
@@ -144,6 +105,55 @@ void ConsoleApp::run()
         }
     }
     print_message(out_, Tone::Info, "Работа завершена. Успешные изменения сохранены.");
+}
+
+void ConsoleApp::execute_command(int command)
+{
+    if (command <= 4)
+    {
+        handle_warehouse_command(command);
+    }
+    else if (command <= 8)
+    {
+        handle_product_command(command);
+    }
+    else if (command <= 14)
+    {
+        handle_stock_command(command);
+    }
+    else if (command <= 18)
+    {
+        handle_order_command(command);
+    }
+    else
+    {
+        switch (command)
+        {
+        case 19:
+            handle_fefo();
+            break;
+        case 20:
+            handle_distribution();
+            break;
+        case 21:
+            service_.undo();
+            report_saved();
+            break;
+        case 22:
+            service_.redo();
+            report_saved();
+            break;
+        case 23:
+            print_message(out_, Tone::Info,
+                          "Текущая дата учёта: " + service_.get_today().to_string() +
+                              ". Изменение влияет на годность и FEFO только в этом сеансе.");
+            service_.set_today(input_.read_date("Новая дата учёта", service_.get_today()));
+            print_message(out_, Tone::Info, "Дата учёта изменена только для текущего сеанса.");
+            break;
+        default:
+            throw exceptions::InputException(exceptions::InvalidArgument, "Неизвестная команда");
+        }
+    }
 }
 
 void ConsoleApp::handle_warehouse_command(int command)
@@ -175,7 +185,14 @@ void ConsoleApp::handle_warehouse_command(int command)
         {
             if (order.warehouse == id)
             {
-                order.status == OrderStatus::Open ? ++open : ++closed;
+                if (order.status == OrderStatus::Open)
+                {
+                    ++open;
+                }
+                else
+                {
+                    ++closed;
+                }
             }
         }
         print_message(out_, Tone::Info,

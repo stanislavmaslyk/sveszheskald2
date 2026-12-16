@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(SvezheSkladConsole VERSION 1.4.0 LANGUAGES CXX)
+project(SvezheSkladConsole VERSION 1.5.2 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -15,7 +15,7 @@ add_library(sklad_exceptions STATIC
 target_include_directories(sklad_exceptions PUBLIC include)
 target_compile_features(sklad_exceptions PUBLIC cxx_std_17)
 add_library(sklad_support STATIC
-    src/validation/NumberParser.cpp src/validation/NumberInput.cpp)
+    src/validation/InputValidator.cpp)
 target_link_libraries(sklad_support PUBLIC sklad_exceptions)
 target_compile_features(sklad_support PUBLIC cxx_std_20)
 add_library(sklad_containers INTERFACE)
@@ -26,11 +26,12 @@ if(NOT SVEZHESKLAD_BUILD_APP)
     return()
 endif()
 add_library(sklad_core STATIC
-    src/validation/Text.cpp src/core/Date.cpp src/core/Money.cpp
+    src/core/Date.cpp src/core/Money.cpp
     src/core/Inventory.cpp src/core/Product.cpp src/core/GroceryProduct.cpp src/core/ProductFactory.cpp
     src/core/TemperatureControlledProduct.cpp src/core/ChilledProduct.cpp
     src/core/FrozenProduct.cpp src/core/DryShelfProduct.cpp src/core/ExciseAlcoholProduct.cpp
-    src/storage/TextFile.cpp src/storage/StateCodec.cpp src/storage/FileStore.cpp
+    src/storage/File.cpp src/storage/TextFile.cpp src/storage/BinaryFile.cpp
+    src/storage/StorageNames.cpp src/storage/StateCodec.cpp src/storage/FileStore.cpp
     src/service/InventoryService.cpp src/service/StockOperations.cpp src/service/Planning.cpp)
 target_link_libraries(sklad_core PUBLIC sklad_support sklad_containers)
 add_library(sklad_console STATIC

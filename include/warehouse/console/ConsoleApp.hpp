@@ -7,6 +7,7 @@ namespace warehouse::console
 {
 class ConsoleApp
 {
+private:
     service::InventoryService& service_;
     Input input_;
     std::ostream& out_;
@@ -17,6 +18,8 @@ class ConsoleApp
     void show_product_stock(const std::string& sku);
     void show_position(const std::string& warehouse, const std::string& sku);
     core::ProductRecord read_product(core::ProductRecord initial = {});
+    void read_storage_properties(core::ProductRecord& record);
+    void execute_command(int command);
     void handle_warehouse_command(int command);
     void handle_product_command(int command);
     void handle_stock_command(int command);

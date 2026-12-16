@@ -1,6 +1,6 @@
 #include "warehouse/core/ExciseAlcoholProduct.hpp"
 #include "warehouse/exceptions/InputException.hpp"
-#include "warehouse/validation/Text.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 
 #include <cmath>
 #include <sstream>
@@ -16,7 +16,7 @@ ExciseAlcoholProduct::ExciseAlcoholProduct(const ProductRecord& record)
                             strength_percent_ <= 100 && std::isfinite(container_volume_l_) &&
                             container_volume_l_ > 0,
                         "Крепость: [0..100]%; объём тары: больше нуля");
-    validation::validate_text(excise_stamp_, 200, true);
+    validation::InputValidator::validate_text(excise_stamp_, 200, true);
 }
 
 StorageZone ExciseAlcoholProduct::get_storage_zone() const noexcept

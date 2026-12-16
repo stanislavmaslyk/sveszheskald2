@@ -12,4 +12,12 @@ const std::string& InputException::get_field() const noexcept
 {
     return field_;
 }
+
+void require(bool condition, const char* message, int code)
+{
+    if (!condition)
+    {
+        throw InputException(code, message);
+    }
+}
 } // namespace warehouse::exceptions

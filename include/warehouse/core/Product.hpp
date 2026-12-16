@@ -7,6 +7,7 @@ namespace warehouse::core
 // Любой товар имеет артикул, название и цену; способ оценки задаёт наследник.
 class Product
 {
+private:
     std::string sku_;
     std::string name_;
     double price_byn_;
@@ -16,6 +17,7 @@ protected:
 
 public:
     virtual ~Product() = default;
+    static void validate_price(double price_byn);
     std::string_view get_sku() const noexcept;
     std::string_view get_name() const noexcept;
     double get_price_byn() const noexcept;

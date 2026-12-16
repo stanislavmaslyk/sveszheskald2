@@ -1,7 +1,7 @@
 #include "warehouse/service/InventoryService.hpp"
 #include "warehouse/core/Money.hpp"
 #include "warehouse/core/ProductFactory.hpp"
-#include "warehouse/validation/Text.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <algorithm>
 #include <utility>
 

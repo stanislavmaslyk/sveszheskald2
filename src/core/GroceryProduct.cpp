@@ -30,6 +30,11 @@ double GroceryProduct::get_quantity() const noexcept
     return quantity_;
 }
 
+int GroceryProduct::get_days_until_expiry() const noexcept
+{
+    return days_until_expiry_;
+}
+
 bool GroceryProduct::is_expired() const noexcept
 {
     return days_until_expiry_ <= 0;
@@ -42,9 +47,11 @@ bool GroceryProduct::is_deficit() const noexcept
 
 ShelfLifeStatus GroceryProduct::get_shelf_life_status() const noexcept
 {
-    return is_expired()              ? ShelfLifeStatus::Expired
-           : days_until_expiry_ <= 3 ? ShelfLifeStatus::CriticalFEFO
-                                     : ShelfLifeStatus::Fresh;
+    if (is_expired())
+    {
+        return ShelfLifeStatus::Expired;
+    }
+    return days_until_expiry_ <= 3 ? ShelfLifeStatus::CriticalFEFO : ShelfLifeStatus::Fresh;
 }
 
 double GroceryProduct::calculate_write_off_loss() const

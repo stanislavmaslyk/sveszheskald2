@@ -5,6 +5,7 @@ namespace warehouse::core
 {
 class ExciseAlcoholProduct final : public GroceryProduct
 {
+private:
     double strength_percent_;
     double container_volume_l_;
     std::string excise_stamp_;

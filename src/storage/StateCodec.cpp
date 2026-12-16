@@ -1,10 +1,9 @@
 #include "warehouse/storage/StateCodec.hpp"
 #include "warehouse/core/Inventory.hpp"
 #include "warehouse/exceptions/FileException.hpp"
+#include "warehouse/storage/File.hpp"
 #include "warehouse/storage/StorageNames.hpp"
-#include "warehouse/storage/TextFile.hpp"
-#include "warehouse/validation/NumberParser.hpp"
-#include "warehouse/validation/Text.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -12,9 +11,7 @@
 
 namespace warehouse::storage
 {
-namespace
-{
-std::string format_real(double value)
+std::string StateCodec::format_real(double value)
 {
     char buffer[64];
     // max_digits10 позволяет после чтения восстановить то же double, а не округлённое экранное число.
@@ -25,31 +22,32 @@ std::string format_real(double value)
     return {buffer, end};
 }
 
-double parse_real(const std::string& value)
+double StateCodec::parse_real(const std::string& value)
 {
-    return validation::parse_real(value, -std::numeric_limits<double>::max(),
-                                  std::numeric_limits<double>::max());
+    return validation::InputValidator::parse_real(value, -std::numeric_limits<double>::max(),
+                                                  std::numeric_limits<double>::max());
 }
 
-int parse_integer(const std::string& value, int maximum)
+int StateCodec::parse_integer(const std::string& value, int maximum)
 {
-    return int(validation::parse_integer(value, 0, maximum));
+    return int(validation::InputValidator::parse_integer(value, 0, maximum));
 }
 
-void require_columns(const Row& row, std::size_t count)
+void StateCodec::require_columns(const Row& row, std::size_t count)
 {
     exceptions::require_file(row.size() == count, "Неверное число полей");
 }
 
-void validate_file_id(const std::string& id)
+void StateCodec::validate_file_id(const std::string& id)
 {
-    const auto number = validation::parse_integer(id, 1, std::numeric_limits<long long>::max());
+    const auto number =
+        validation::InputValidator::parse_integer(id, 1, std::numeric_limits<long long>::max());
     exceptions::require_file(std::to_string(number) == id, "Неверный ID файла");
 }
 
 // Четыре колонки старого CATALOG остаются на прежних местах.
 // Универсальные позиции существуют только на границе файлового формата.
-Row storage_columns(const core::ProductRecord& record)
+Row StateCodec::storage_columns(const core::ProductRecord& record)
 {
     using core::StorageTypeTag;
     switch (record.storage_type)
@@ -70,11 +68,11 @@ Row storage_columns(const core::ProductRecord& record)
     throw exceptions::FileException(exceptions::FileFormat, "Неизвестный тип хранения");
 }
 
-void read_storage_columns(core::ProductRecord& record, const Row& row)
+void StateCodec::read_storage_columns(core::ProductRecord& record, const Row& row)
 {
     using core::StorageTypeTag;
     const double first = parse_real(row[7]), second = parse_real(row[8]), third = parse_real(row[9]);
-    validation::validate_text(row[10], 200, true);
+    validation::InputValidator::validate_text(row[10], 200, true);
     switch (record.storage_type)
     {
     case StorageTypeTag::Chilled:
@@ -103,9 +101,19 @@ void read_storage_columns(core::ProductRecord& record, const Row& row)
         throw exceptions::FileException(exceptions::FileFormat, "Неизвестный тип хранения");
     }
 }
-} // namespace
 
-void write_state(const std::filesystem::path& directory, const State& state)
+StateCodec::StateCodec(const File& file) : file_(file)
+{
+}
+
+std::filesystem::path StateCodec::file_path(const std::filesystem::path& directory,
+                                            std::filesystem::path name) const
+{
+    name.replace_extension(file_.get_extension());
+    return directory / name;
+}
+
+void StateCodec::write_state(const std::filesystem::path& directory, const State& state) const
 {
     Rows index{{std::to_string(state.next_id)}}, catalog, orders, sales;
     for (const auto& [sku, record] : state.catalog)
@@ -133,52 +141,104 @@ void write_state(const std::filesystem::path& directory, const State& state)
                 sales.push_back({id, sku, format_real(stock.sold)});
             }
         }
-        write_rows(directory / names::warehouse_file(id), "WAREHOUSE", rows);
+        file_.write(file_path(directory, names::warehouse_file(id)), "WAREHOUSE", rows);
     }
     for (const auto& order : state.orders)
     {
         orders.push_back({order.id, order.warehouse, order.sku, order.supplier, format_real(order.quantity),
                           std::to_string(int(order.status))});
     }
-    write_rows(directory / names::product_catalog, "CATALOG", catalog);
-    write_rows(directory / names::sales, "SALES", sales);
-    write_rows(directory / names::supplier_orders, "ORDERS", orders);
-    write_rows(directory / names::warehouse_registry, "INDEX", index);
+    file_.write(file_path(directory, names::product_catalog), "CATALOG", catalog);
+    file_.write(file_path(directory, names::sales), "SALES", sales);
+    file_.write(file_path(directory, names::supplier_orders), "ORDERS", orders);
+    file_.write(file_path(directory, names::warehouse_registry), "INDEX", index);
 }
 
-State read_state(const std::filesystem::path& directory)
+void StateCodec::read_catalog(const std::filesystem::path& path, State& state) const
+{
+    using namespace exceptions;
+    for (const auto& row : file_.read(path, "CATALOG", 10000))
+    {
+        require_columns(row, 11);
+        core::ProductRecord record;
+        record.sku = row[0];
+        record.name = row[1];
+        record.storage_type = core::StorageTypeTag(parse_integer(row[2], 4));
+        record.category = core::GroceryCategory(parse_integer(row[3], 12));
+        record.unit = core::UnitOfMeasure(parse_integer(row[4], 3));
+        record.price_byn = parse_real(row[5]);
+        record.min_threshold = parse_real(row[6]);
+        read_storage_columns(record, row);
+        require_file(state.catalog.emplace(record.sku, record).second, "Повтор артикула каталога");
+    }
+}
+
+void StateCodec::read_sales(const std::filesystem::path& path, State& state) const
+{
+    using namespace exceptions;
+    std::set<std::pair<std::string, std::string>> keys;
+    for (const auto& row : file_.read(path, "SALES", 10000000))
+    {
+        require_columns(row, 3);
+        require_file(state.warehouses.contains(row[0]) &&
+                         state.warehouses.at(row[0]).stock.contains(row[1]) &&
+                         keys.emplace(row[0], row[1]).second,
+                     "Неверная связь продаж");
+        state.warehouses.at(row[0]).stock.at(row[1]).sold = parse_real(row[2]);
+    }
+}
+
+void StateCodec::read_orders(const std::filesystem::path& path, State& state) const
+{
+    using namespace exceptions;
+    for (const auto& row : file_.read(path, "ORDERS", 100000))
+    {
+        require_columns(row, 6);
+        state.orders.push_back(
+            {row[0], row[1], row[2], row[3], parse_real(row[4]), OrderStatus(parse_integer(row[5], 2))});
+    }
+}
+
+Warehouse StateCodec::read_warehouse(const std::filesystem::path& path, const std::string& id) const
+{
+    using namespace exceptions;
+    const auto rows = file_.read(path, "WAREHOUSE", 10001);
+    require_file(!rows.empty(), "Пустой файл склада");
+    require_columns(rows[0], 4);
+    Warehouse warehouse{id, rows[0][1], rows[0][2], {}, parse_real(rows[0][3])};
+    require_file(rows[0][0] == id, "Нарушена связь файла склада");
+    for (std::size_t j = 1; j < rows.size(); ++j)
+    {
+        const auto& row = rows[j];
+        require_columns(row, 3);
+        require_file(
+            warehouse.stock.emplace(row[0], Stock{parse_real(row[1]), 0, core::Date::parse(row[2])}).second,
+            "Повтор артикула склада");
+    }
+    return warehouse;
+}
+
+State StateCodec::read_state(const std::filesystem::path& directory) const
 {
     using namespace exceptions;
     try
     {
         State state;
         // Схему имён выбираем по реестру всего снимка, а не подбираем каждый отсутствующий файл отдельно.
-        const bool legacy = std::filesystem::exists(directory / "index.txt");
-        require_file(!legacy || !std::filesystem::exists(directory / names::warehouse_registry),
+        const bool legacy =
+            file_.get_extension() == ".txt" && std::filesystem::exists(directory / "index.txt");
+        require_file(!legacy || !std::filesystem::exists(file_path(directory, names::warehouse_registry)),
                      "Снимок содержит оба варианта реестра");
         const auto file = [&](const std::filesystem::path& current, const char* old)
         {
-            return directory / (legacy ? std::filesystem::path(old) : current);
+            return legacy ? directory / old : file_path(directory, current);
         };
-        const auto index = read_rows(file(names::warehouse_registry, "index.txt"), "INDEX", 1001);
+        const auto index = file_.read(file(names::warehouse_registry, "index.txt"), "INDEX", 1001);
         require_file(!index.empty(), "Нет счётчика базы");
         require_columns(index.front(), 1);
-        state.next_id = static_cast<unsigned long long>(
-            validation::parse_integer(index.front()[0], 1, std::numeric_limits<long long>::max()));
-        for (const auto& row : read_rows(file(names::product_catalog, "catalog.txt"), "CATALOG", 10000))
-        {
-            require_columns(row, 11);
-            core::ProductRecord record;
-            record.sku = row[0];
-            record.name = row[1];
-            record.storage_type = core::StorageTypeTag(parse_integer(row[2], 4));
-            record.category = core::GroceryCategory(parse_integer(row[3], 12));
-            record.unit = core::UnitOfMeasure(parse_integer(row[4], 3));
-            record.price_byn = parse_real(row[5]);
-            record.min_threshold = parse_real(row[6]);
-            read_storage_columns(record, row);
-            require_file(state.catalog.emplace(record.sku, record).second, "Повтор артикула каталога");
-        }
+        state.next_id = static_cast<unsigned long long>(validation::InputValidator::parse_integer(
+            index.front()[0], 1, std::numeric_limits<long long>::max()));
+        read_catalog(file(names::product_catalog, "catalog.txt"), state);
         for (std::size_t i = 1; i < index.size(); ++i)
         {
             require_columns(index[i], 1);
@@ -186,47 +246,19 @@ State read_state(const std::filesystem::path& directory)
             // ID проверяется до построения пути: содержимое реестра не должно задавать произвольное имя
             // файла.
             validate_file_id(id);
-            const auto rows = read_rows(
-                directory / (legacy ? std::filesystem::path(id + ".txt") : names::warehouse_file(id)),
-                "WAREHOUSE", 10001);
-            require_file(!rows.empty(), "Пустой файл склада");
-            require_columns(rows[0], 4);
-            Warehouse warehouse{id, rows[0][1], rows[0][2], {}, parse_real(rows[0][3])};
-            require_file(rows[0][0] == id, "Нарушена связь файла склада");
-            for (std::size_t j = 1; j < rows.size(); ++j)
-            {
-                const auto& row = rows[j];
-                require_columns(row, 3);
-                require_file(
-                    warehouse.stock.emplace(row[0], Stock{parse_real(row[1]), 0, core::Date::parse(row[2])})
-                        .second,
-                    "Повтор артикула склада");
-            }
+            auto warehouse = read_warehouse(
+                legacy ? directory / (id + ".txt") : file_path(directory, names::warehouse_file(id)), id);
             require_file(state.warehouses.emplace(id, std::move(warehouse)).second, "Повтор склада");
         }
-        std::set<std::pair<std::string, std::string>> keys;
-        for (const auto& row : read_rows(file(names::sales, "sales.txt"), "SALES", 10000000))
-        {
-            require_columns(row, 3);
-            require_file(state.warehouses.contains(row[0]) &&
-                             state.warehouses.at(row[0]).stock.contains(row[1]) &&
-                             keys.emplace(row[0], row[1]).second,
-                         "Неверная связь продаж");
-            state.warehouses.at(row[0]).stock.at(row[1]).sold = parse_real(row[2]);
-        }
-        for (const auto& row : read_rows(file(names::supplier_orders, "orders.txt"), "ORDERS", 100000))
-        {
-            require_columns(row, 6);
-            state.orders.push_back(
-                {row[0], row[1], row[2], row[3], parse_real(row[4]), OrderStatus(parse_integer(row[5], 2))});
-        }
+        read_sales(file(names::sales, "sales.txt"), state);
+        read_orders(file(names::supplier_orders, "orders.txt"), state);
         // После разбора отдельных файлов проверяем общие связи, уникальность ID и предметные ограничения.
         validate_state(state);
         return state;
     }
     catch (const InputException& error)
     {
-        throw FileException(FileFormat, error.what(), path_text(directory), "validate file data");
+        throw FileException(FileFormat, error.what(), File::path_text(directory), "validate file data");
     }
     catch (const FileException& error)
     {
@@ -234,7 +266,7 @@ State read_state(const std::filesystem::path& directory)
         {
             throw;
         }
-        throw FileException(error.get_code(), error.what(), path_text(directory), "decode");
+        throw FileException(error.get_code(), error.what(), File::path_text(directory), "decode");
     }
 }
 } // namespace warehouse::storage

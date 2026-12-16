@@ -1,10 +1,11 @@
 #include "warehouse/storage/FileStore.hpp"
 #include "warehouse/core/Inventory.hpp"
 #include "warehouse/exceptions/FileException.hpp"
+#include "warehouse/storage/BinaryFile.hpp"
 #include "warehouse/storage/StateCodec.hpp"
 #include "warehouse/storage/StorageNames.hpp"
 #include "warehouse/storage/TextFile.hpp"
-#include "warehouse/validation/NumberParser.hpp"
+#include "warehouse/validation/InputValidator.hpp"
 #include <algorithm>
 #include <iomanip>
 #include <limits>
@@ -26,14 +27,14 @@ fs::path legacy_generation_name(unsigned long long number)
 
 unsigned long long generation_number(const fs::path& name)
 {
-    const auto text = path_text(name);
-    const auto prefix = path_text(fs::path(names::snapshot_prefix));
+    const auto text = File::path_text(name);
+    const auto prefix = File::path_text(fs::path(names::snapshot_prefix));
     const bool current = text.starts_with(prefix);
     exceptions::require_file(current || (text.size() == 21 && text.front() == 'g'),
                              "Неизвестное содержимое папки снимков");
     const auto digits = std::string_view(text).substr(current ? prefix.size() : 1);
     const auto number = static_cast<unsigned long long>(
-        validation::parse_integer(digits, 1, std::numeric_limits<long long>::max()));
+        validation::InputValidator::parse_integer(digits, 1, std::numeric_limits<long long>::max()));
     exceptions::require_file(
         name == (current ? names::snapshot_directory(number) : legacy_generation_name(number)),
         "Неверное имя снимка");
@@ -41,18 +42,21 @@ unsigned long long generation_number(const fs::path& name)
 }
 } // namespace
 
-FileStore::FileStore(fs::path directory)
+FileStore::FileStore(fs::path directory, StorageFormat format)
     : directory_(std::move(directory)), snapshots_(directory_ / names::snapshots_directory),
-      lock_(directory_ / names::lock_directory)
+      lock_(directory_ / names::lock_directory), format_(format)
 {
     using namespace exceptions;
+    require(format_ == StorageFormat::Automatic || format_ == StorageFormat::Text ||
+                format_ == StorageFormat::Binary,
+            "Неизвестный формат хранения", InvalidArgument);
     const auto legacy_lock = directory_ / "session.lock";
     const auto check_legacy_lock = [&]
     {
         if (fs::exists(legacy_lock))
         {
             throw FileException(FileLocked, "База занята прежней версией или осталась её блокировка",
-                                path_text(legacy_lock), "lock");
+                                File::path_text(legacy_lock), "lock");
         }
     };
     try
@@ -64,7 +68,7 @@ FileStore::FileStore(fs::path directory)
             throw FileException(FileLocked,
                                 "База занята. После аварии удаляйте блокировку только убедившись, что "
                                 "другой экземпляр закрыт",
-                                path_text(lock_), "lock");
+                                File::path_text(lock_), "lock");
         }
         try
         {
@@ -78,7 +82,7 @@ FileStore::FileStore(fs::path directory)
                 {
                     throw FileException(FileConflict,
                                         "Папка не является консольной базой. Выберите отдельную пустую папку",
-                                        path_text(directory_), "open");
+                                        File::path_text(directory_), "open");
                 }
             }
             const auto legacy_snapshots = directory_ / "generations";
@@ -87,12 +91,12 @@ FileStore::FileStore(fs::path directory)
                 if (!fs::is_directory(legacy_snapshots) || fs::is_symlink(legacy_snapshots))
                 {
                     throw FileException(FileConflict, "Старая папка снимков имеет неверный тип",
-                                        path_text(legacy_snapshots), "open");
+                                        File::path_text(legacy_snapshots), "open");
                 }
                 if (fs::exists(snapshots_))
                 {
                     throw FileException(FileConflict, "Одновременно найдены старая и новая папки снимков",
-                                        path_text(directory_), "open");
+                                        File::path_text(directory_), "open");
                 }
                 // Одно переименование всей папки: старые файлы снимков остаются целыми.
                 fs::rename(legacy_snapshots, snapshots_);
@@ -100,7 +104,7 @@ FileStore::FileStore(fs::path directory)
             if (fs::is_symlink(snapshots_))
             {
                 throw FileException(FileConflict, "Папка снимков не должна быть ссылкой",
-                                    path_text(snapshots_), "open");
+                                    File::path_text(snapshots_), "open");
             }
             fs::create_directories(snapshots_);
         }
@@ -113,7 +117,7 @@ FileStore::FileStore(fs::path directory)
     }
     catch (const fs::filesystem_error& error)
     {
-        throw FileException(FileDirectory, error.what(), path_text(directory_), "mkdir");
+        throw FileException(FileDirectory, error.what(), File::path_text(directory_), "mkdir");
     }
 }
 
@@ -157,18 +161,36 @@ State FileStore::load()
     {
         const auto number = find_latest_generation();
         // Пустая база допустима только без завершённых снимков; повреждённый последний снимок не скрываем.
-        State state = number == 0 ? State{} : read_state(generation_path(number));
+        State state;
+        if (number != 0)
+        {
+            const auto directory = generation_path(number);
+            auto binary_index = directory / names::warehouse_registry;
+            binary_index.replace_extension(".bin");
+            const bool binary = fs::exists(binary_index);
+            require_file(!binary || (!fs::exists(directory / names::warehouse_registry) &&
+                                     !fs::exists(directory / "index.txt")),
+                         "Снимок содержит одновременно TXT и BIN реестры");
+            TextFile text_file;
+            BinaryFile binary_file;
+            const File& file = binary ? static_cast<const File&>(binary_file) : text_file;
+            state = StateCodec(file).read_state(directory);
+            if (format_ == StorageFormat::Automatic)
+            {
+                format_ = binary ? StorageFormat::Binary : StorageFormat::Text;
+            }
+        }
         generation_ = number;
         loaded_ = true;
         return state;
     }
     catch (const fs::filesystem_error& error)
     {
-        throw FileException(FileRead, error.what(), path_text(directory_), "load");
+        throw FileException(FileRead, error.what(), File::path_text(directory_), "load");
     }
     catch (const InputException& error)
     {
-        throw FileException(FileFormat, error.what(), path_text(directory_), "load");
+        throw FileException(FileFormat, error.what(), File::path_text(directory_), "load");
     }
     catch (const FileException& error)
     {
@@ -176,7 +198,7 @@ State FileStore::load()
         {
             throw;
         }
-        throw FileException(error.get_code(), error.what(), path_text(directory_), "load");
+        throw FileException(error.get_code(), error.what(), File::path_text(directory_), "load");
     }
 }
 
@@ -195,11 +217,11 @@ void FileStore::save(const State& state)
         if (find_latest_generation() != generation_)
         {
             throw FileException(FileConflict, "Поколение изменено извне. Перезапустите программу",
-                                path_text(directory_), "save");
+                                File::path_text(directory_), "save");
         }
         if (generation_ == static_cast<unsigned long long>(std::numeric_limits<long long>::max()))
         {
-            throw FileException(FileWrite, "Исчерпаны поколения", path_text(directory_), "save");
+            throw FileException(FileWrite, "Исчерпаны поколения", File::path_text(directory_), "save");
         }
         const auto next = generation_ + 1;
         const auto target = generation_path(next);
@@ -207,7 +229,11 @@ void FileStore::save(const State& state)
         fs::remove_all(snapshots_ / "pending");
         fs::create_directory(pending);
         // Незавершённая папка не участвует в загрузке; читатель увидит снимок только после rename.
-        write_state(pending, state);
+        TextFile text_file;
+        BinaryFile binary_file;
+        const File& file =
+            format_ == StorageFormat::Binary ? static_cast<const File&>(binary_file) : text_file;
+        StateCodec(file).write_state(pending, state);
         fs::rename(pending, target); // Публикуется целая папка; цель ещё не существует и на Windows.
         generation_ = next;
     }
@@ -215,13 +241,13 @@ void FileStore::save(const State& state)
     {
         std::error_code ec;
         fs::remove_all(pending, ec);
-        throw FileException(FileWrite, error.what(), path_text(directory_), "publish");
+        throw FileException(FileWrite, error.what(), File::path_text(directory_), "publish");
     }
     catch (const InputException& error)
     {
         std::error_code ec;
         fs::remove_all(pending, ec);
-        throw FileException(FileFormat, error.what(), path_text(directory_), "save");
+        throw FileException(FileFormat, error.what(), File::path_text(directory_), "save");
     }
     catch (const FileException& error)
     {
@@ -231,7 +257,7 @@ void FileStore::save(const State& state)
         {
             throw;
         }
-        throw FileException(error.get_code(), error.what(), path_text(directory_), "save");
+        throw FileException(error.get_code(), error.what(), File::path_text(directory_), "save");
     }
     catch (...)
     {

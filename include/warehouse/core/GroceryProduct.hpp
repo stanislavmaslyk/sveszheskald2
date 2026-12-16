@@ -7,6 +7,7 @@ namespace warehouse::core
 // Общие проверки товара; специальные условия хранения и ограничения отгрузки задают наследники.
 class GroceryProduct : public Product
 {
+private:
     GroceryCategory category_;
     UnitOfMeasure unit_;
     double quantity_;
@@ -18,6 +19,7 @@ public:
     GroceryCategory get_category() const noexcept;
     UnitOfMeasure get_unit() const noexcept;
     double get_quantity() const noexcept;
+    int get_days_until_expiry() const noexcept;
     bool is_expired() const noexcept;
     bool is_deficit() const noexcept;
     ShelfLifeStatus get_shelf_life_status() const noexcept;
