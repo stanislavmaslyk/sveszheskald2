@@ -1,0 +1,329 @@
+{
+  "version": 2,
+  "output": "diagram.typ",
+  "autoExport": true,
+  "style": {
+    "styleVersion": 2,
+    "name": "GOST",
+    "font": [
+      "Times New Roman",
+      "Liberation Serif",
+      "serif"
+    ],
+    "fontSize": 13.0,
+    "nameFontSize": 14.0,
+    "stereotypeFontSize": 11.0,
+    "lineHeight": 18.0,
+    "paddingX": 8.0,
+    "paddingY": 4.0,
+    "borderWidth": 1.0,
+    "cornerRadius": 0.0,
+    "nameBold": true,
+    "kindBadge": false,
+    "colors": {
+      "text": "#000000",
+      "border": "#000000",
+      "fill": "#ffffff",
+      "headerFill": "#ffffff",
+      "edge": "#000000",
+      "badge": "#add1b2"
+    },
+    "orthogonalEdges": true,
+    "edgeMergeTargets": true,
+    "edgeEditable": false,
+    "edgeClearance": 12.0,
+    "edgePortSpacing": 20.0,
+    "edgeBendPenalty": 24.0,
+    "edgeSourceSide": "top",
+    "edgeTargetSide": "bottom",
+    "edgeWidth": 1.0,
+    "arrowSize": 12.0,
+    "edgeDashLength": 6.0,
+    "edgeDashGap": 4.0,
+    "interfaceHidesAttributes": true,
+    "showStereotype": true,
+    "templateNotation": "corner",
+    "memberIconStyle": "text",
+    "showMethodParams": true,
+    "showMethodReturnType": true
+  },
+  "positions": {
+    "classwarehouse_1_1console_1_1_console_app": {
+      "x": 2409.6000000000004,
+      "y": 0.0
+    },
+    "classwarehouse_1_1console_1_1_input": {
+      "x": -262.1734144838774,
+      "y": 462.85674030732207
+    },
+    "classwarehouse_1_1containers_1_1_deque": {
+      "x": 480.0,
+      "y": 516.0
+    },
+    "classwarehouse_1_1containers_1_1_deque_1_1_iterator": {
+      "x": 960.0,
+      "y": 516.0
+    },
+    "classwarehouse_1_1core_1_1_chilled_product": {
+      "x": 0.0,
+      "y": 2451.5769879471177
+    },
+    "classwarehouse_1_1core_1_1_dry_shelf_product": {
+      "x": 38.95104458268571,
+      "y": 2103.41964463452
+    },
+    "classwarehouse_1_1core_1_1_excise_alcohol_product": {
+      "x": 430.19020891653713,
+      "y": 2212.4825694660403
+    },
+    "classwarehouse_1_1core_1_1_frozen_product": {
+      "x": 430.7804178330743,
+      "y": 2609.3287185069944
+    },
+    "classwarehouse_1_1core_1_1_grocery_product": {
+      "x": -132.43355158113138,
+      "y": 1638.056002592012
+    },
+    "classwarehouse_1_1core_1_1_money": {
+      "x": 2169.6,
+      "y": 516.0
+    },
+    "classwarehouse_1_1core_1_1_product": {
+      "x": 2584.7999999999997,
+      "y": 516.0
+    },
+    "classwarehouse_1_1core_1_1_temperature_controlled_product": {
+      "x": 826.2685375842401,
+      "y": 2446.1888369621543
+    },
+    "classwarehouse_1_1exceptions_1_1_app_exception": {
+      "x": 0.0,
+      "y": 1392.0
+    },
+    "classwarehouse_1_1exceptions_1_1_container_exception": {
+      "x": 405.04895541731435,
+      "y": 1786.0699720062173
+    },
+    "classwarehouse_1_1exceptions_1_1_file_exception": {
+      "x": 811.0419707102117,
+      "y": 1996.40561275272
+    },
+    "classwarehouse_1_1exceptions_1_1_input_exception": {
+      "x": 1205.3496726283029,
+      "y": 1883.4475834629316
+    },
+    "classwarehouse_1_1service_1_1_inventory_service": {
+      "x": 1138.6579669805808,
+      "y": 819.8306857811161
+    },
+    "classwarehouse_1_1storage_1_1_file_store": {
+      "x": 1638.6084191290802,
+      "y": 1645.8462115085492
+    },
+    "classwarehouse_1_1storage_1_1_state_store": {
+      "x": 1327.448348701802,
+      "y": 1521.754702428887
+    },
+    "structwarehouse_1_1_distribution_line": {
+      "x": 322.56557721623506,
+      "y": -268.0255037738764
+    },
+    "structwarehouse_1_1_distribution_plan": {
+      "x": 307.20000000000005,
+      "y": 0.0
+    },
+    "structwarehouse_1_1_order": {
+      "x": 1032.5559237827608,
+      "y": -286.7249575255422
+    },
+    "structwarehouse_1_1_state": {
+      "x": 979.2,
+      "y": 0.0
+    },
+    "structwarehouse_1_1_stock": {
+      "x": 1293.646082174035,
+      "y": -314.7741381530409
+    },
+    "structwarehouse_1_1_warehouse": {
+      "x": 1759.2000000000005,
+      "y": 0.0
+    },
+    "structwarehouse_1_1console_1_1_column": {
+      "x": 2109.6000000000004,
+      "y": 0.0
+    },
+    "structwarehouse_1_1containers_1_1_deque_1_1_node": {
+      "x": 1396.8,
+      "y": 516.0
+    },
+    "structwarehouse_1_1core_1_1_date": {
+      "x": 1754.4,
+      "y": 516.0
+    },
+    "structwarehouse_1_1core_1_1_product_record": {
+      "x": 1593.7763048689571,
+      "y": -652.7158594791123
+    },
+    "structwarehouse_1_1service_1_1_inventory_service_1_1_revision": {
+      "x": 697.764895225981,
+      "y": 1497.1460519682355
+    }
+  },
+  "collapsed": {
+    "classwarehouse_1_1console_1_1_console_app": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1console_1_1_input": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1containers_1_1_deque": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1containers_1_1_deque_1_1_iterator": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_chilled_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_dry_shelf_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_excise_alcohol_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_frozen_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_grocery_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_money": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1core_1_1_temperature_controlled_product": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1exceptions_1_1_app_exception": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1exceptions_1_1_container_exception": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1exceptions_1_1_file_exception": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1exceptions_1_1_input_exception": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1service_1_1_inventory_service": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1storage_1_1_file_store": {
+      "attributes": false,
+      "methods": false
+    },
+    "classwarehouse_1_1storage_1_1_state_store": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1_distribution_line": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1_distribution_plan": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1_order": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1_state": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1_stock": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1_warehouse": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1console_1_1_column": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1containers_1_1_deque_1_1_node": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1core_1_1_date": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1core_1_1_product_record": {
+      "attributes": false,
+      "methods": false
+    },
+    "structwarehouse_1_1service_1_1_inventory_service_1_1_revision": {
+      "attributes": false,
+      "methods": false
+    }
+  },
+  "hidden": {
+    "classwarehouse_1_1console_1_1_console_app": false,
+    "classwarehouse_1_1console_1_1_input": false,
+    "classwarehouse_1_1containers_1_1_deque": false,
+    "classwarehouse_1_1containers_1_1_deque_1_1_iterator": false,
+    "classwarehouse_1_1core_1_1_chilled_product": false,
+    "classwarehouse_1_1core_1_1_dry_shelf_product": false,
+    "classwarehouse_1_1core_1_1_excise_alcohol_product": false,
+    "classwarehouse_1_1core_1_1_frozen_product": false,
+    "classwarehouse_1_1core_1_1_grocery_product": false,
+    "classwarehouse_1_1core_1_1_money": false,
+    "classwarehouse_1_1core_1_1_product": false,
+    "classwarehouse_1_1core_1_1_temperature_controlled_product": false,
+    "classwarehouse_1_1exceptions_1_1_app_exception": false,
+    "classwarehouse_1_1exceptions_1_1_container_exception": false,
+    "classwarehouse_1_1exceptions_1_1_file_exception": false,
+    "classwarehouse_1_1exceptions_1_1_input_exception": false,
+    "classwarehouse_1_1service_1_1_inventory_service": false,
+    "classwarehouse_1_1storage_1_1_file_store": false,
+    "classwarehouse_1_1storage_1_1_state_store": false,
+    "structwarehouse_1_1_distribution_line": false,
+    "structwarehouse_1_1_distribution_plan": false,
+    "structwarehouse_1_1_order": false,
+    "structwarehouse_1_1_state": false,
+    "structwarehouse_1_1_stock": false,
+    "structwarehouse_1_1_warehouse": false,
+    "structwarehouse_1_1console_1_1_column": false,
+    "structwarehouse_1_1containers_1_1_deque_1_1_node": false,
+    "structwarehouse_1_1core_1_1_date": false,
+    "structwarehouse_1_1core_1_1_product_record": false,
+    "structwarehouse_1_1service_1_1_inventory_service_1_1_revision": false
+  },
+  "hiddenRelationTypes": [],
+  "connections": [],
+  "notes": []
+}
